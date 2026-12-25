@@ -107,7 +107,9 @@ class AuditLog:
 
     def set_result(self, request_id: str, model_id: str, returned_chunk_ids: tuple[str, ...]) -> None:
         with self._lock:
-            for index, row in enumerate(self._rows):
+            # Newest first: the row was added moments ago, and the log keeps growing.
+            for index in range(len(self._rows) - 1, -1, -1):
+                row = self._rows[index]
                 if row.request_id == request_id:
                     self._rows[index] = replace(row, model_id=model_id, returned_chunk_ids=returned_chunk_ids)
                     break
