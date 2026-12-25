@@ -214,6 +214,27 @@ def test_audit_has_request_metadata_without_source_text() -> None:
     assert "twenty days" not in repr(row)
 
 
+def test_audit_result_goes_to_the_newest_row_without_scanning_the_log() -> None:
+    _, service = client()
+    alice = Principal("alice", "acme", frozenset({"staff"}), 0)
+    service.answer(alice, "annual leave", "repeated-id")
+    service.answer(alice, "annual leave", "repeated-id")
+    assert [row.model_id for row in service.audit.rows()] == ["extractive-demo", "extractive-demo"]
+
+    class Counting(list):
+        reads = 0
+
+        def __getitem__(self, index):
+            Counting.reads += 1
+            return super().__getitem__(index)
+
+        def __iter__(self):
+            raise AssertionError("scanned the whole log")
+    service.audit._rows = Counting(service.audit._rows * 500)
+    service.answer(alice, "annual leave", "new-id")
+    assert Counting.reads == 1
+
+
 def test_qdrant_filter_has_tenant_classification_and_grant_branches() -> None:
     principal = Principal("alice", "acme", frozenset({"staff", "auditor"}), 2)
     clauses = qdrant_payload_filter(principal)["must"]
